@@ -39,6 +39,18 @@ export default function AdminDashboard() {
     setStartups(store.startups.getAll());
   };
 
+  const handleRemoveUser = (target: User) => {
+    if (!user || target.id === user.id) return;
+    const confirmed = window.confirm(
+      `Remove ${target.name} (${target.role})? This will delete the user, their investments and chats, and reject startups owned by them.`
+    );
+    if (!confirmed) return;
+    store.users.remove(target.id);
+    setUsers(store.users.getAll());
+    setStartups(store.startups.getAll());
+    setInvestments(store.investments.getAll());
+  };
+
   if (!user) return null;
 
   const pendingStartups = startups.filter((s) => s.status === "pending");
@@ -195,6 +207,7 @@ export default function AdminDashboard() {
                   <th className="px-4 py-3 text-slate-400">Name</th>
                   <th className="px-4 py-3 text-slate-400">Email</th>
                   <th className="px-4 py-3 text-slate-400">Role</th>
+                  <th className="px-4 py-3 text-right text-slate-400">Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -203,6 +216,18 @@ export default function AdminDashboard() {
                     <td className="px-4 py-3 text-white">{u.name}</td>
                     <td className="px-4 py-3 text-slate-400">{u.email}</td>
                     <td className="px-4 py-3 capitalize text-slate-300">{u.role}</td>
+                    <td className="px-4 py-3 text-right">
+                      {u.id === user.id ? (
+                        <span className="text-xs text-slate-500">Current admin</span>
+                      ) : (
+                        <button
+                          onClick={() => handleRemoveUser(u)}
+                          className="rounded-lg border border-red-600 bg-red-900/30 px-3 py-1.5 text-sm font-medium text-red-400 hover:bg-red-900/50"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

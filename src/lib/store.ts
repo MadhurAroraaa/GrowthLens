@@ -34,6 +34,16 @@ export const store = {
       users.push(user);
       store.users.save(users);
     },
+    remove: (id: string) => {
+      store.users.save(store.users.getAll().filter((u) => u.id !== id));
+      store.investments.save(store.investments.getAll().filter((i) => i.investorId !== id));
+      store.chats.save(store.chats.getAll().filter((m) => m.senderId !== id && m.receiverId !== id));
+      store.startups.save(
+        store.startups.getAll().map((s) =>
+          s.ownerId === id ? { ...s, status: "rejected" as const } : s
+        )
+      );
+    },
     findByEmail: (email: string) => store.users.getAll().find((u) => u.email === email),
     get: (id: string) => store.users.getAll().find((u) => u.id === id),
   },
