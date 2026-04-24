@@ -1,0 +1,161 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #f4f0e8;
+  --foreground: #16211d;
+  --panel: #fffdf7;
+  --panel-muted: #ece5d8;
+  --line: #d8cfc0;
+  --ink-muted: #647069;
+  --brand: #0f766e;
+  --brand-dark: #115e59;
+  --accent: #b45309;
+  --danger: #b42318;
+}
+
+.dark {
+  --background: #f4f0e8;
+  --foreground: #16211d;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  min-height: 100vh;
+  background-image:
+    linear-gradient(rgba(22, 33, 29, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(22, 33, 29, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+::selection {
+  background: #f6d365;
+  color: #16211d;
+}
+
+* {
+  scrollbar-color: #0f766e #ece5d8;
+}
+
+@layer utilities {
+  .rounded-xl {
+    border-radius: 8px !important;
+  }
+
+  .rounded-lg {
+    border-radius: 6px !important;
+  }
+
+  .bg-slate-950,
+  .bg-slate-950\/80,
+  .bg-slate-950\/95 {
+    background-color: rgba(244, 240, 232, 0.96) !important;
+  }
+
+  .from-slate-950,
+  .via-slate-900,
+  .to-slate-950 {
+    --tw-gradient-from: #f4f0e8 var(--tw-gradient-from-position) !important;
+    --tw-gradient-to: rgb(244 240 232 / 0) var(--tw-gradient-to-position) !important;
+    --tw-gradient-stops: var(--tw-gradient-from), #efe7d8 var(--tw-gradient-via-position), #f4f0e8 var(--tw-gradient-to-position) !important;
+  }
+
+  .bg-slate-900,
+  .bg-slate-900\/50,
+  .bg-slate-900\/60 {
+    background-color: rgba(236, 229, 216, 0.92) !important;
+  }
+
+  .bg-slate-800,
+  .bg-slate-800\/30,
+  .bg-slate-800\/50,
+  .bg-slate-800\/70 {
+    background-color: rgba(255, 253, 247, 0.94) !important;
+  }
+
+  .bg-slate-700,
+  .bg-slate-700\/50 {
+    background-color: #e3d9c7 !important;
+  }
+
+  .hover\:bg-slate-800:hover,
+  .hover\:bg-slate-700:hover,
+  .hover\:bg-slate-700\/50:hover,
+  .hover\:bg-slate-600:hover {
+    background-color: #d9cdb9 !important;
+  }
+
+  .border-slate-800,
+  .border-slate-700,
+  .border-slate-600 {
+    border-color: var(--line) !important;
+  }
+
+  .text-white,
+  .text-slate-100,
+  .text-slate-200,
+  .text-slate-300 {
+    color: var(--foreground) !important;
+  }
+
+  .text-slate-400,
+  .text-slate-500 {
+    color: var(--ink-muted) !important;
+  }
+
+  .text-emerald-400,
+  .text-emerald-500 {
+    color: var(--brand) !important;
+  }
+
+  .bg-emerald-600,
+  .hover\:bg-emerald-500:hover {
+    background-color: var(--brand) !important;
+  }
+
+  .bg-emerald-600.text-white,
+  .bg-blue-600.text-white,
+  .bg-slate-700.text-white,
+  .hover\:bg-emerald-500:hover.text-white {
+    color: #fffdf7 !important;
+  }
+
+  .border-emerald-600 {
+    border-color: var(--brand) !important;
+  }
+
+  .bg-emerald-500\/20 {
+    background-color: rgba(15, 118, 110, 0.12) !important;
+  }
+
+  .bg-blue-600,
+  .hover\:bg-blue-500:hover {
+    background-color: #2563eb !important;
+  }
+
+  .bg-blue-600\/30 {
+    background-color: rgba(37, 99, 235, 0.12) !important;
+  }
+
+  .bg-red-900\/30 {
+    background-color: rgba(180, 35, 24, 0.1) !important;
+  }
+
+  .border-red-600 {
+    border-color: rgba(180, 35, 24, 0.4) !important;
+  }
+
+  .text-red-400 {
+    color: var(--danger) !important;
+  }
+
+  .shadow-emerald-600\/20 {
+    --tw-shadow-color: rgba(15, 118, 110, 0.22) !important;
+  }
+
+  .backdrop-blur {
+    backdrop-filter: blur(18px) saturate(1.2);
+  }
+}
