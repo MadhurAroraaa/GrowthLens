@@ -5,7 +5,7 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import StartupImage from "@/components/StartupImage";
-import { store } from "@/lib/store";
+import { api } from "@/lib/apiClient";
 import { formatINR } from "@/lib/utils";
 import { analyzeStartup } from "@/lib/ai";
 import type { Startup } from "@/lib/types";
@@ -14,7 +14,7 @@ export default function StartupsPage() {
   const [startups, setStartups] = useState<Startup[]>([]);
 
   useEffect(() => {
-    setStartups(store.startups.getApproved());
+    api.startups.list("approved").then((res) => setStartups(res.startups)).catch(() => setStartups([]));
   }, []);
 
   const withScores = startups.map((s) => ({ ...s, report: analyzeStartup(s) }));
@@ -62,7 +62,7 @@ export default function StartupsPage() {
                 <p className="mb-4 text-sm font-medium text-[#647069]">{s.industry}</p>
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <span className="rounded-lg bg-[#f8f4ec] px-3 py-2 font-bold text-[#0f766e]">Score {s.report.score}</span>
-                  <span className="rounded-lg bg-[#f8f4ec] px-3 py-2 font-bold text-[#b45309]">Risk {s.report.riskScore}</span>
+                  <span className="rounded-lg bg-[#f8f4ec] px-3 py-2 font-bold text-[#b45309]">Safety {s.report.riskScore}</span>
                 </div>
                 <div className="mt-4 flex justify-between border-t border-[#d8cfc0] pt-3 text-sm">
                   <span className="text-[#647069]">Valuation</span>

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { store } from "@/lib/store";
 
 const DASHBOARD: Record<string, string> = {
   investor: "/investor",
@@ -22,20 +21,19 @@ export default function LoginPage() {
   const { login } = useAuth();
   const router = useRouter();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (!email || !password) {
       setError("Enter email and password");
       return;
     }
-    const ok = login(email, password);
-    if (!ok) {
+    const loggedInUser = await login(email, password);
+    if (!loggedInUser) {
       setError("Invalid email or password");
       return;
     }
-    const u = store.currentUser.get();
-    router.push(DASHBOARD[u?.role ?? "investor"] ?? "/investor");
+    router.push(DASHBOARD[loggedInUser.role ?? "investor"] ?? "/investor");
   };
 
   return (

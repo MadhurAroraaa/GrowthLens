@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
-import { store } from "@/lib/store";
+import { api } from "@/lib/apiClient";
 import { formatINR } from "@/lib/utils";
 import { analyzeStartup } from "@/lib/ai";
 import DashboardAI from "@/components/DashboardAI";
@@ -17,46 +17,56 @@ export default function AdminDashboard() {
   const [users, setUsers] = useState<User[]>([]);
   const [startups, setStartups] = useState<Startup[]>([]);
   const [investments, setInvestments] = useState<Investment[]>([]);
+  const [loanApprovedCount, setLoanApprovedCount] = useState(0);
+  const [loanCount, setLoanCount] = useState(0);
   const [expandedStartupId, setExpandedStartupId] = useState<string | null>(null);
+
+  const loadData = async () => {
+    const [usersRes, startupsRes, investmentsRes, loansRes] = await Promise.all([
+      api.users.list(),
+      api.startups.list(),
+      api.investments.listAll(),
+      api.loans.list(),
+    ]);
+    setUsers(usersRes.users);
+    setStartups(startupsRes.startups);
+    setInvestments(investmentsRes.investments);
+    setLoanCount(loansRes.loans.length);
+    setLoanApprovedCount(loansRes.loans.filter((l) => l.status === "approved").length);
+  };
 
   useEffect(() => {
     if (!user || user.role !== "admin") {
       router.push("/login");
       return;
     }
-    setUsers(store.users.getAll());
-    setStartups(store.startups.getAll());
-    setInvestments(store.investments.getAll());
+    void loadData();
   }, [user, router]);
 
-  const handleApproveStartup = (id: string) => {
-    store.startups.update(id, { status: "approved" });
-    setStartups(store.startups.getAll());
+  const handleApproveStartup = async (id: string) => {
+    await api.startups.update(id, { status: "approved" });
+    await loadData();
   };
 
-  const handleRejectStartup = (id: string) => {
-    store.startups.update(id, { status: "rejected" });
-    setStartups(store.startups.getAll());
+  const handleRejectStartup = async (id: string) => {
+    await api.startups.update(id, { status: "rejected" });
+    await loadData();
   };
 
-  const handleRemoveUser = (target: User) => {
+  const handleRemoveUser = async (target: User) => {
     if (!user || target.id === user.id) return;
     const confirmed = window.confirm(
       `Remove ${target.name} (${target.role})? This will delete the user, their investments and chats, and reject startups owned by them.`
     );
     if (!confirmed) return;
-    store.users.remove(target.id);
-    setUsers(store.users.getAll());
-    setStartups(store.startups.getAll());
-    setInvestments(store.investments.getAll());
+    await api.users.remove(target.id);
+    await loadData();
   };
 
   if (!user) return null;
 
   const pendingStartups = startups.filter((s) => s.status === "pending");
   const totalInvested = investments.reduce((s, i) => s + i.amount, 0);
-  const loans = store.loans.getAll();
-
   return (
     <div className="min-h-screen bg-slate-950">
       <Navbar />
@@ -71,7 +81,7 @@ export default function AdminDashboard() {
               <div><p className="text-sm text-slate-400">Users</p><p className="text-xl font-bold text-white">{users.length}</p></div>
               <div><p className="text-sm text-slate-400">Startups</p><p className="text-xl font-bold text-white">{startups.length}</p></div>
               <div><p className="text-sm text-slate-400">Investments</p><p className="text-xl font-bold text-emerald-400">{formatINR(totalInvested)}</p></div>
-              <div><p className="text-sm text-slate-400">Loans</p><p className="text-xl font-bold text-white">{loans.length}</p></div>
+              <div><p className="text-sm text-slate-400">Loans</p><p className="text-xl font-bold text-white">{loanCount}</p></div>
             </div>
           </div>
           <DashboardAI role="admin" />
@@ -239,7 +249,7 @@ export default function AdminDashboard() {
           <h2 className="mb-2 font-semibold text-white">Platform Overview</h2>
           <p className="text-slate-400">
             Startups: {startups.filter((s) => s.status === "approved").length} approved, {pendingStartups.length} pending.
-            Investments: {formatINR(totalInvested)}. Loans: {loans.filter((l) => l.status === "approved").length} approved.
+            Investments: {formatINR(totalInvested)}. Loans: {loanApprovedCount} approved.
           </p>
         </div>
       </div>

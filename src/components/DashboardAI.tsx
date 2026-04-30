@@ -2,10 +2,10 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Bot, Send } from "lucide-react";
-import { store } from "@/lib/store";
-import { analyzeStartup, answerAIQuestion, answerBankAIQuestion } from "@/lib/ai";
+import { analyzeStartup, answerBankAIQuestion } from "@/lib/ai";
+import { api } from "@/lib/apiClient";
 import { formatINR } from "@/lib/utils";
-import type { UserRole } from "@/lib/types";
+import type { Startup, UserRole } from "@/lib/types";
 
 const QUICK_BY_ROLE: Record<UserRole, string[]> = {
   investor: ["Should I invest in this startup?", "Which startup is low-risk?", "Best investment opportunity?", "What to check before investing?"],
@@ -14,15 +14,15 @@ const QUICK_BY_ROLE: Record<UserRole, string[]> = {
   admin: ["Platform health overview?", "Any high-risk startups?", "Investment trends?", "Compliance check?"],
 };
 
-function getAIResponse(question: string, role: UserRole): string {
+async function getAIResponse(question: string, role: UserRole): Promise<string> {
   const q = question.toLowerCase();
-  const startups = store.startups.getApproved();
+  const startups = await api.startups.list("approved").then((res) => res.startups).catch(() => [] as Startup[]);
   const topStartup = startups.length ? startups[0] : null;
   const report = topStartup ? analyzeStartup(topStartup) : null;
 
   if (role === "investor") {
     if (topStartup && (q.includes("invest") || q.includes("risk-free") || q.includes("low-risk") || q.includes("opportunity"))) {
-      return answerAIQuestion(q, topStartup, report);
+      return api.ai.ask(topStartup.id, q).then((res) => res.answer).catch(() => "AI service unavailable.");
     }
     if (q.includes("which") || q.includes("best")) {
       const sorted = startups.map((s) => ({ s, r: analyzeStartup(s) })).sort((a, b) => b.r.score - a.r.score);
@@ -41,15 +41,15 @@ function getAIResponse(question: string, role: UserRole): string {
   }
 
   if (role === "bank") {
-    const loans = store.loans.getAll().filter((l) => l.status === "pending");
+      const loans = await api.loans.list().then((res) => res.loans.filter((l) => l.status === "pending"));
     if (loans.length && (q.includes("loan") || q.includes("risk") || q.includes("approval"))) {
       const loan = loans[0];
-      const startup = store.startups.get(loan.startupId);
+      const startup = startups.find((s) => s.id === loan.startupId);
       return answerBankAIQuestion(q, loan, startup ?? undefined);
     }
     if (q.includes("low risk") || q.includes("which")) {
       if (loans.length === 0) return "No pending loans.";
-      const withStartup = loans.map((l) => ({ loan: l, s: store.startups.get(l.startupId) })).filter((x) => x.s);
+      const withStartup = loans.map((l) => ({ loan: l, s: startups.find((s) => s.id === l.startupId) })).filter((x) => x.s);
       const best = withStartup.filter((x) => x.s && x.s.revenue >= x.loan.amount)[0];
       return best ? `Lowest risk: ${best.loan.startupName}. Revenue covers loan. Review in Loan Requests.` : "Review each loan's revenue vs amount. Use AI on each request.";
     }
@@ -59,10 +59,11 @@ function getAIResponse(question: string, role: UserRole): string {
   if (role === "admin") {
     if (q.includes("health") || q.includes("overview")) {
       const approved = startups.length;
-      const pending = store.startups.getAll().filter((s) => s.status === "pending").length;
-      const inv = store.investments.getAll();
+      const pending = await api.startups.list().then((res) => res.startups.filter((s) => s.status === "pending").length);
+      const inv = await api.investments.listAll().then((res) => res.investments);
       const total = inv.reduce((s, i) => s + i.amount, 0);
-      return `Platform: ${approved} approved, ${pending} pending startups. ${inv.length} investments (${formatINR(total)}). ${store.loans.getAll().length} loans.`;
+      const allLoans = await api.loans.list().then((res) => res.loans);
+      return `Platform: ${approved} approved, ${pending} pending startups. ${inv.length} investments (${formatINR(total)}). ${allLoans.length} loans.`;
     }
     if (q.includes("high-risk") || q.includes("risk")) {
       const withReport = startups.map((s) => ({ s, r: analyzeStartup(s) })).filter((x) => x.r.riskScore < 50);
@@ -81,18 +82,23 @@ interface DashboardAIProps {
 export default function DashboardAI({ role }: DashboardAIProps) {
   const [messages, setMessages] = useState<{ role: "user" | "ai"; text: string }[]>([]);
   const [input, setInput] = useState("");
+  const [error, setError] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const t = text.trim();
     if (!t) return;
+    setError("");
     setInput("");
     setMessages((m) => [...m, { role: "user" as const, text: t }]);
-    const reply = getAIResponse(t, role);
+    const reply = await getAIResponse(t, role).catch((err: Error) => {
+      setError(err.message || "Assistant request failed");
+      return "Assistant is temporarily unavailable. Please retry.";
+    });
     setMessages((m) => [...m, { role: "ai" as const, text: reply }]);
   };
 
@@ -108,6 +114,7 @@ export default function DashboardAI({ role }: DashboardAIProps) {
         <p className="mt-1 text-xs text-[#b8c2bb]">Ask anything. Get evidence-backed recommendations.</p>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
+        {error && <div className="rounded border border-amber-400 bg-amber-100 px-3 py-2 text-xs text-amber-800">{error}</div>}
         {messages.length === 0 ? (
           <div>
             <p className="mb-2 text-sm text-slate-400">Try:</p>

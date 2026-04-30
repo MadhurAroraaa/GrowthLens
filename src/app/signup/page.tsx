@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { store } from "@/lib/store";
 import type { UserRole } from "@/lib/types";
 
 const ROLES: { value: UserRole; label: string }[] = [
@@ -34,20 +33,19 @@ export default function SignupPage() {
   const { signup } = useAuth();
   const router = useRouter();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (!email || !password || !name) {
       setError("Fill all fields");
       return;
     }
-    const ok = signup(email, password, name, role);
-    if (!ok) {
+    const createdUser = await signup(email, password, name, role);
+    if (!createdUser) {
       setError("Email already registered");
       return;
     }
-    const u = store.currentUser.get();
-    router.push(DASHBOARD[u?.role ?? "investor"] ?? "/investor");
+    router.push(DASHBOARD[createdUser.role ?? "investor"] ?? "/investor");
   };
 
   return (

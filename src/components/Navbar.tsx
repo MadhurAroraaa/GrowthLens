@@ -28,7 +28,7 @@ export default function Navbar() {
   const links = user ? LINKS[user.role] ?? [] : [];
 
   const handleLogout = () => {
-    logout();
+    void logout();
     router.push("/");
   };
 

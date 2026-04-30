@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { useAuth } from "@/context/AuthContext";
-import { store } from "@/lib/store";
+import { api } from "@/lib/apiClient";
 import { formatINR } from "@/lib/utils";
 import { analyzeStartup } from "@/lib/ai";
 import StartupImage from "@/components/StartupImage";
@@ -22,34 +22,43 @@ export default function BankDashboard() {
   const [showChat, setShowChat] = useState<string | null>(null);
   const [chatMsg, setChatMsg] = useState("");
   const [chatMap, setChatMap] = useState<Record<string, { sender: string; text: string }[]>>({});
+  const [allLoans, setAllLoans] = useState<LoanRequest[]>([]);
+  const [startupMap, setStartupMap] = useState<Record<string, Startup>>({});
+
+  const loadLoans = async () => {
+    const [loansRes, startupsRes] = await Promise.all([api.loans.list(), api.startups.list()]);
+    setAllLoans(loansRes.loans);
+    setLoans(loansRes.loans.filter((l) => l.status === "pending"));
+    setStartupMap(Object.fromEntries(startupsRes.startups.map((s) => [s.id, s])));
+  };
 
   useEffect(() => {
     if (!user || user.role !== "bank") {
       router.push("/login");
       return;
     }
-    setLoans(store.loans.getAll().filter((l) => l.status === "pending"));
+    void loadLoans();
   }, [user, router]);
 
-  const handleApprove = (id: string) => {
-    store.loans.update(id, "approved");
-    setLoans(store.loans.getAll().filter((l) => l.status === "pending"));
+  const handleApprove = async (id: string) => {
+    await api.loans.update(id, "approved");
+    await loadLoans();
     setExpandedLoanId(null);
   };
 
-  const handleReject = (id: string) => {
-    store.loans.update(id, "rejected");
-    setLoans(store.loans.getAll().filter((l) => l.status === "pending"));
+  const handleReject = async (id: string) => {
+    await api.loans.update(id, "rejected");
+    await loadLoans();
     setExpandedLoanId(null);
   };
 
-  const loadChat = (loanId: string, ownerId: string) => {
+  const loadChat = async (loanId: string, ownerId: string) => {
     if (!user) return;
-    const loan = store.loans.getAll().find((l) => l.id === loanId);
+    const loan = allLoans.find((l) => l.id === loanId);
     if (!loan) return;
-    const startup = store.startups.get(loan.startupId);
+    const startup = startupMap[loan.startupId];
     if (!startup) return;
-    const msgs = store.chats.between(user.id, startup.ownerId);
+    const msgs = (await api.chats.between(startup.ownerId)).chats;
     setChatMap((prev) => ({
       ...prev,
       [loanId]: msgs.map((m) => ({
@@ -59,21 +68,15 @@ export default function BankDashboard() {
     }));
   };
 
-  const sendChat = (loanId: string) => {
+  const sendChat = async (loanId: string) => {
     if (!chatMsg.trim() || !user) return;
-    const loan = store.loans.getAll().find((l) => l.id === loanId);
+    const loan = allLoans.find((l) => l.id === loanId);
     if (!loan) return;
-    const startup = store.startups.get(loan.startupId);
+    const startup = startupMap[loan.startupId];
     if (!startup) return;
-    store.chats.add({
-      id: crypto.randomUUID(),
-      senderId: user.id,
-      receiverId: startup.ownerId,
-      content: chatMsg,
-      timestamp: new Date().toISOString(),
-    });
+    await api.chats.send(startup.ownerId, chatMsg);
     setChatMsg("");
-    const msgs = store.chats.between(user.id, startup.ownerId);
+    const msgs = (await api.chats.between(startup.ownerId)).chats;
     setChatMap((prev) => ({
       ...prev,
       [loanId]: msgs.map((m) => ({
@@ -84,8 +87,6 @@ export default function BankDashboard() {
   };
 
   if (!user) return null;
-
-  const allLoans = store.loans.getAll();
 
   return (
     <div className="min-h-screen bg-slate-950">
@@ -109,7 +110,7 @@ export default function BankDashboard() {
           ) : (
             <div className="space-y-4">
               {loans.map((l) => {
-                const startup = store.startups.get(l.startupId) as Startup | undefined;
+                const startup = startupMap[l.startupId];
                 const report = startup ? analyzeStartup(startup) : null;
                 const expanded = expandedLoanId === l.id;
                 const chatting = showChat === l.id;

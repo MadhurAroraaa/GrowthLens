@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
-import { store } from "@/lib/store";
+import { api } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { formatINR } from "@/lib/utils";
 import { analyzeStartup } from "@/lib/ai";
@@ -29,6 +29,7 @@ export default function StartupDetailPage() {
   const [showInvest, setShowInvest] = useState(false);
   const [investAmount, setInvestAmount] = useState("");
   const [investDone, setInvestDone] = useState(false);
+  const [allUsers, setAllUsers] = useState<{ id: string; name: string; role: string }[]>([]);
 
   const id = params.id as string;
 
@@ -37,15 +38,15 @@ export default function StartupDetailPage() {
   }, [user]);
 
 
-  const loadChat = () => {
+  const loadChat = async () => {
     if (!user || !startup) return;
     const partnerId = user.id === startup.ownerId ? chatWithId : startup.ownerId;
     if (!partnerId) {
       setChatMessages([]);
       return;
     }
-    const msgs = store.chats.between(user.id, partnerId);
-    const partner = store.users.get(partnerId);
+    const msgs = (await api.chats.between(partnerId)).chats;
+    const partner = allUsers.find((u) => u.id === partnerId);
     const partnerName = partner ? `${partner.name} (${partner.role})` : "User";
     setChatMessages(
       msgs.map((m) => ({
@@ -56,55 +57,47 @@ export default function StartupDetailPage() {
   };
 
   useEffect(() => {
-    const s = store.startups.get(id);
-    setStartup(s ?? null);
-    if (s) setReport(analyzeStartup(s));
+    void (async () => {
+      const s = (await api.startups.get(id)).startup;
+      setStartup(s ?? null);
+      if (s) setReport(analyzeStartup(s));
+      const allStartups = (await api.startups.list()).startups;
+      const users = Array.from(new Set(allStartups.map((x) => `${x.ownerId}:${x.founderName}`))).map((x) => {
+        const [uid, uname] = x.split(":");
+        return { id: uid, name: uname, role: "startup" };
+      });
+      setAllUsers(users);
+    })();
   }, [id]);
 
   useEffect(() => {
     if (user && startup) loadChat();
   }, [id, user?.id, startup?.ownerId, chatWithId]);
 
-  const handleSendChat = () => {
+  const handleSendChat = async () => {
     if (!chatMsg.trim() || !user || !startup) return;
     const receiverId = user.id === startup.ownerId ? chatWithId : startup.ownerId;
     if (!receiverId) return;
-    store.chats.add({
-      id: crypto.randomUUID(),
-      senderId: user.id,
-      receiverId,
-      content: chatMsg,
-      timestamp: new Date().toISOString(),
-    });
+    await api.chats.send(receiverId, chatMsg);
     setChatMsg("");
-    loadChat();
+    await loadChat();
   };
 
   const conversationPartners =
     startup && user?.id === startup.ownerId
-      ? Array.from(new Set(
-          store.chats
-            .involving(startup.ownerId)
-            .map((m) => (m.senderId === startup.ownerId ? m.receiverId : m.senderId))
-            .filter((x) => x !== startup.ownerId)
-        ))
-          .map((uid) => store.users.get(uid))
-          .filter((u): u is NonNullable<typeof u> => !!u)
+      ? allUsers.filter((u) => u.id !== startup.ownerId)
       : [];
 
   const canChat = user && startup && (user.id === startup.ownerId ? chatWithId : true);
 
-  const handleInvest = () => {
+  const handleInvest = async () => {
     const amt = parseInt(investAmount, 10);
     if (isNaN(amt) || amt <= 0 || !user) return;
     const equity = (amt / startup!.valuation) * 100;
-    store.investments.add({
-      id: crypto.randomUUID(),
+    await api.investments.create({
       startupId: startup!.id,
-      investorId: user.id,
       amount: amt,
       equity,
-      createdAt: new Date().toISOString(),
     });
     setInvestDone(true);
     setShowInvest(false);
@@ -167,7 +160,7 @@ export default function StartupDetailPage() {
               <p className="text-3xl font-bold text-emerald-400">{report.score}/100</p>
             </div>
             <div className="rounded-xl border border-slate-700 bg-slate-800/50 p-5">
-              <p className="mb-1 text-sm text-slate-400">Risk Score</p>
+              <p className="mb-1 text-sm text-slate-400">Safety Score</p>
               <p className="text-3xl font-bold text-white">{report.riskScore}/100</p>
               <p className="mt-1 capitalize text-slate-300">{report.riskLevel} Risk</p>
               {report.riskFree && <p className="mt-2 text-sm font-medium text-emerald-400">Low-Risk Zone</p>}

@@ -1,58 +1,134 @@
-# GrowthLens AI Architecture
+# GrowthLens AI Architecture (Simple Version)
 
-GrowthLens uses an agentic RAG pipeline for startup due diligence. The goal is not only to produce an investment score, but also to show the evidence and reasoning path behind that score.
+This document explains the current architecture in plain language.
 
-## Techniques Used
+---
 
-### 1. Retrieval-Augmented Generation
+## 1) What GrowthLens AI Is
 
-Each startup profile is converted into small evidence chunks:
+GrowthLens AI is a startup analysis platform with 4 user roles:
 
-- business profile
-- financial metrics
-- unit economics
-- revenue time series
-- submitted documents
+- Startup Owner
+- Investor
+- Bank
+- Admin
 
-When a user asks a question, the system tokenizes the question and ranks these chunks using cosine similarity. The chatbot answer is then generated from the most relevant retrieved evidence instead of only using static keyword replies.
+Each role gets a separate dashboard, but all dashboards use the same backend APIs and database.
 
-### 2. Agentic AI Workflow
+---
 
-The AI report records multiple specialist agent steps:
+## 2) High-Level System Design
 
-- Planner Agent: identifies the due-diligence task
-- Retriever Agent: selects relevant startup evidence
-- Risk Agent: evaluates burn, runway, margin, and maturity
-- Growth Agent: evaluates customer growth and runway
-- Valuation Agent: checks valuation against revenue
-- Generator Agent: produces the final recommendation
+```txt
+Browser (Next.js UI)
+   ->
+Next.js API Routes (server logic + auth checks)
+   ->
+Supabase PostgreSQL (cloud database)
+   ->
+AI Layer (Groq/OpenAI for responses + scoring engine)
+```
 
-This gives the project an explainable multi-agent workflow rather than a black-box score.
+Important idea:
+- UI is for display and user actions.
+- Server APIs are the "trusted layer".
+- Database is cloud-hosted (Supabase), so it works on Vercel and across users/devices.
 
-### 3. Explainable ML-Style Scoring
+---
 
-The investment score is computed from weighted features:
+## 3) Main Architecture Layers
 
-- revenue maturity
-- profit margin
-- customer growth
-- estimated runway
-- burn penalty
-- submitted document confidence
+### Frontend Layer
+- Next.js App Router pages
+- React components
+- Tailwind styling
+- Charts for revenue/burn/portfolio
 
-The final report includes risk score, confidence score, evidence chunks, risk factors, and counterfactual improvements.
+### API Layer
+- Next.js route handlers in `src/app/api`
+- Performs:
+  - request validation (Zod)
+  - authentication checks
+  - role-based authorization
+  - DB read/write logic calls
 
-### 4. Counterfactual Recommendations
+### Data Layer
+- Supabase PostgreSQL
+- Tables:
+  - `users`
+  - `startups`
+  - `loans`
+  - `investments`
+  - `chats`
 
-The system suggests practical changes that would improve the startup score, such as reducing burn rate, improving profit margin, increasing growth, or uploading stronger documents.
+### AI Layer
+- Explainable scoring engine (deterministic financial scoring)
+- RAG-style retrieval from startup evidence chunks
+- LLM answer generation via provider switch:
+  - OpenAI
+  - Groq
 
-## Why This Is Advanced Compared To Simple Libraries
+---
 
-This is not just a charting or keyword-matching app. The AI layer performs retrieval, vector-style similarity scoring, multi-step agent routing, interpretable scoring, and evidence-grounded response generation directly inside the application.
+## 4) Authentication and Security
 
-## Demo Talking Points
+- Passwords are hashed (`bcryptjs`).
+- JWT session stored in HttpOnly cookie.
+- API routes enforce role permissions server-side.
+- Supabase service role key is server-only (never sent to browser).
+- AI and login endpoints include basic rate limiting.
 
-- "We use RAG so answers are grounded in each startup's own data."
-- "The agent trace shows how the AI decomposes due diligence into retrieval, risk, growth, valuation, and recommendation."
-- "The score is explainable because every signal has a financial meaning."
-- "The chatbot can answer with evidence and also suggest counterfactual improvements."
+---
+
+## 5) AI Pipeline (Current)
+
+When user asks AI a question:
+
+1. Startup data is converted into evidence chunks.
+2. Retrieval selects most relevant chunks.
+   - OpenAI mode: embedding-based retrieval.
+   - Free-tier mode: lexical fallback retrieval.
+3. Scoring report is generated (risk, score, confidence, factors).
+4. LLM returns response grounded in selected evidence.
+5. Agent trace is shown for explainability.
+
+---
+
+## 6) Why This Is Better Than the Old Version
+
+Old version:
+- local browser storage only
+- no real backend trust boundary
+- single-device state
+
+Current version:
+- cloud database (Supabase)
+- API-first architecture
+- deployable on Vercel
+- multi-user and persistent across devices
+
+---
+
+## 7) Environment Variables
+
+Required:
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `JWT_SECRET`
+- `AI_PROVIDER` (`groq` or `openai`)
+- `GROQ_API_KEY` (if using Groq)
+- `OPENAI_API_KEY` (if using OpenAI)
+
+---
+
+## 8) Deployment Summary
+
+To deploy on Vercel:
+
+1. Create Supabase project.
+2. Run SQL schema in `supabase/schema.sql`.
+3. Add env vars in Vercel.
+4. Deploy.
+
+System is now cloud-backed, multi-user, and production-like for academic/demo use.

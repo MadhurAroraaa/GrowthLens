@@ -1,0 +1,146 @@
+{
+  "users": [
+    {
+      "id": "802a6654-e838-4ebb-89be-c8fb04a65831",
+      "name": "Admin User",
+      "email": "admin@growthlens.ai",
+      "role": "admin",
+      "passwordHash": "$2b$10$ObgflOubAEViPnfbuvbC2eZ6zGzGWUMLvP2YRYbFSx3qiTRcnAVAy"
+    },
+    {
+      "id": "80c1642f-1572-4107-b8cf-e3ab91917a54",
+      "name": "Investor User",
+      "email": "investor@growthlens.ai",
+      "role": "investor",
+      "passwordHash": "$2b$10$ObgflOubAEViPnfbuvbC2eZ6zGzGWUMLvP2YRYbFSx3qiTRcnAVAy"
+    },
+    {
+      "id": "80d52f7d-6a5f-4304-bdd7-0f6a1c557680",
+      "name": "Bank User",
+      "email": "bank@growthlens.ai",
+      "role": "bank",
+      "passwordHash": "$2b$10$ObgflOubAEViPnfbuvbC2eZ6zGzGWUMLvP2YRYbFSx3qiTRcnAVAy"
+    },
+    {
+      "id": "3058d09d-f11f-4f29-83be-54fc54280977",
+      "name": "Startup User",
+      "email": "startup@growthlens.ai",
+      "role": "startup",
+      "passwordHash": "$2b$10$ObgflOubAEViPnfbuvbC2eZ6zGzGWUMLvP2YRYbFSx3qiTRcnAVAy"
+    }
+  ],
+  "startups": [
+    {
+      "id": "773f2035-0e90-44e3-8fa2-e5d777853db5",
+      "name": "NovaPay",
+      "industry": "Fintech",
+      "description": "NovaPay is building in Fintech.",
+      "founderName": "Founder",
+      "ownerId": "3058d09d-f11f-4f29-83be-54fc54280977",
+      "status": "approved",
+      "valuation": 50000000,
+      "fundingRound": "Seed",
+      "investmentRequired": 5000000,
+      "equityOffered": 10,
+      "revenue": 2000000,
+      "turnover": 2200000,
+      "profitMargin": 12,
+      "burnRate": 600000,
+      "customerGrowth": 18,
+      "fundingRaised": 10000000,
+      "revenueHistory": [
+        {
+          "month": "Jan",
+          "value": 1300000
+        },
+        {
+          "month": "Feb",
+          "value": 1700000
+        },
+        {
+          "month": "Mar",
+          "value": 2000000
+        }
+      ],
+      "documents": [
+        {
+          "name": "Pitch Deck",
+          "description": "v1"
+        },
+        {
+          "name": "Financials",
+          "description": "Last quarter"
+        }
+      ],
+      "createdAt": "2026-04-30T12:19:04.954Z"
+    },
+    {
+      "id": "b45ab642-e964-4d07-aef3-d0ddb27531bd",
+      "name": "AgriGrid",
+      "industry": "AgriTech",
+      "description": "AgriGrid is building in AgriTech.",
+      "founderName": "Founder",
+      "ownerId": "3058d09d-f11f-4f29-83be-54fc54280977",
+      "status": "pending",
+      "valuation": 50000000,
+      "fundingRound": "Seed",
+      "investmentRequired": 5000000,
+      "equityOffered": 10,
+      "revenue": 400000,
+      "turnover": 550000,
+      "profitMargin": -8,
+      "burnRate": 600000,
+      "customerGrowth": 7,
+      "fundingRaised": 10000000,
+      "revenueHistory": [
+        {
+          "month": "Jan",
+          "value": 1300000
+        },
+        {
+          "month": "Feb",
+          "value": 1700000
+        },
+        {
+          "month": "Mar",
+          "value": 400000
+        }
+      ],
+      "documents": [
+        {
+          "name": "Pitch Deck",
+          "description": "v1"
+        },
+        {
+          "name": "Financials",
+          "description": "Last quarter"
+        }
+      ],
+      "createdAt": "2026-04-30T12:19:04.954Z"
+    }
+  ],
+  "investments": [
+    {
+      "id": "957eb081-4fa2-4f08-95d2-12322d50abb0",
+      "startupId": "773f2035-0e90-44e3-8fa2-e5d777853db5",
+      "investorId": "80c1642f-1572-4107-b8cf-e3ab91917a54",
+      "amount": 1000000,
+      "equity": 2,
+      "createdAt": "2026-04-30T12:19:04.954Z"
+    }
+  ],
+  "loans": [
+    {
+      "id": "3b584d3d-a7e9-4f7c-902b-15b24ad1832c",
+      "startupId": "773f2035-0e90-44e3-8fa2-e5d777853db5",
+      "startupName": "NovaPay",
+      "amount": 750000,
+      "purpose": "Expand sales team",
+      "status": "pending",
+      "revenue": 2000000,
+      "turnover": 2200000,
+      "createdAt": "2026-04-30T12:19:04.954Z"
+    }
+  ],
+  "chats": []
+}

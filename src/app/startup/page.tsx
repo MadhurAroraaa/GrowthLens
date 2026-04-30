@@ -6,7 +6,7 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import DashboardAI from "@/components/DashboardAI";
 import { useAuth } from "@/context/AuthContext";
-import { store } from "@/lib/store";
+import { api } from "@/lib/apiClient";
 import { formatINR } from "@/lib/utils";
 import type { Startup, LoanRequest } from "@/lib/types";
 
@@ -45,12 +45,17 @@ export default function StartupOwnerDashboard() {
       router.push("/login");
       return;
     }
-    const mine = store.startups.getAll().filter((s) => s.ownerId === user.id);
-    setMyStartups(mine);
-    setLoans(store.loans.getAll().filter((l) => mine.some((s) => s.id === l.startupId)));
+    void (async () => {
+      const [startupsRes, loansRes] = await Promise.all([
+        api.startups.list("mine"),
+        api.loans.list("mine"),
+      ]);
+      setMyStartups(startupsRes.startups);
+      setLoans(loansRes.loans);
+    })();
   }, [user, router]);
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !form.name.trim()) return;
     const docs = form.documents
@@ -64,38 +69,22 @@ export default function StartupOwnerDashboard() {
         const isUrl = rest.startsWith("http");
         return { name, ...(isUrl ? { url: rest } : rest ? { description: rest } : {}) };
       });
-    const s: Startup = {
-      id: crypto.randomUUID(),
+    const s: Partial<Startup> = {
       name: form.name,
       industry: form.industry,
       description: form.description,
       founderName: form.founderName || user.name,
-      ownerId: user.id,
-      status: "pending",
-      valuation: 0,
-      fundingRound: "Seed",
-      investmentRequired: 0,
-      equityOffered: 0,
-      revenue: 0,
-      turnover: 0,
-      profitMargin: 0,
-      burnRate: 0,
-      customerGrowth: 0,
-      fundingRaised: 0,
-      revenueHistory: [],
       documents: docs.length ? docs : [{ name: "Business Plan", description: "To be submitted" }],
-      createdAt: new Date().toISOString(),
     };
-    store.startups.add(s);
-    setMyStartups(store.startups.getAll().filter((x) => x.ownerId === user.id));
+    await api.startups.create(s);
+    const refreshed = await api.startups.list("mine");
+    setMyStartups(refreshed.startups);
     setShowRegister(false);
     setForm({ name: "", industry: "", description: "", founderName: "", documents: "" });
   };
 
-  const handleSaveMetrics = (startupId: string) => {
-    const s = store.startups.get(startupId);
-    if (!s) return;
-    store.startups.update(startupId, {
+  const handleSaveMetrics = async (startupId: string) => {
+    await api.startups.update(startupId, {
       ...metrics,
       revenueHistory: [
         { month: "Jan", value: metrics.revenue * 0.7 },
@@ -103,25 +92,21 @@ export default function StartupOwnerDashboard() {
         { month: "Mar", value: metrics.revenue },
       ],
     });
-    setMyStartups(store.startups.getAll().filter((x) => x.ownerId === user?.id));
+    const refreshed = await api.startups.list("mine");
+    setMyStartups(refreshed.startups);
     setShowMetrics(null);
   };
 
-  const handleApplyLoan = (startupId: string) => {
-    const s = store.startups.get(startupId);
+  const handleApplyLoan = async (startupId: string) => {
+    const s = myStartups.find((x) => x.id === startupId);
     if (!s || !loanAmount || !loanPurpose) return;
-    store.loans.add({
-      id: crypto.randomUUID(),
+    await api.loans.create({
       startupId,
-      startupName: s.name,
       amount: parseInt(loanAmount, 10),
       purpose: loanPurpose,
-      status: "pending",
-      revenue: s.revenue,
-      turnover: s.turnover,
-      createdAt: new Date().toISOString(),
     });
-    setLoans(store.loans.getAll().filter((l) => myStartups.some((x) => x.name === l.startupName)));
+    const refreshed = await api.loans.list("mine");
+    setLoans(refreshed.loans);
     setShowLoanForm(null);
     setLoanAmount("");
     setLoanPurpose("");
@@ -129,7 +114,7 @@ export default function StartupOwnerDashboard() {
 
   if (!user) return null;
 
-  const myLoans = store.loans.getAll().filter((l) => myStartups.some((s) => s.id === l.startupId));
+  const myLoans = loans;
 
   return (
     <div className="min-h-screen bg-slate-950">
@@ -293,16 +278,23 @@ export default function StartupOwnerDashboard() {
                   <label className="mb-1 block text-sm text-slate-400">{label}</label>
                   <input
                     type="number"
-                    value={(metrics as Record<string, number | string>)[key] ?? ""}
+                    value={
+                      ((metrics as Record<string, number | string>)[key] as number) === 0
+                        ? ""
+                        : ((metrics as Record<string, number | string>)[key] ?? "")
+                    }
                     onChange={(e) =>
                       setMetrics((m) => ({
                         ...m,
-                        [key]: key.includes("Offered") || key.includes("Margin") || key.includes("Growth")
-                          ? parseFloat(e.target.value) || 0
-                          : parseInt(e.target.value, 10) || 0,
+                        [key]:
+                          e.target.value === ""
+                            ? 0
+                            : key.includes("Offered") || key.includes("Margin") || key.includes("Growth")
+                            ? parseFloat(e.target.value) || 0
+                            : parseInt(e.target.value, 10) || 0,
                       }))
                     }
-                    className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-white"
+                    className="w-full rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-white [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </div>
               ))}

@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Bot, Send } from "lucide-react";
-import { answerAIQuestion, QUICK_REPLIES } from "@/lib/ai";
+import { QUICK_REPLIES } from "@/lib/ai";
+import { api } from "@/lib/apiClient";
 import type { Startup, AIReport } from "@/lib/types";
 
 interface AIChatbotProps {
@@ -19,18 +20,26 @@ interface ChatEntry {
 export default function AIChatbot({ startup, report, className = "" }: AIChatbotProps) {
   const [messages, setMessages] = useState<ChatEntry[]>([]);
   const [input, setInput] = useState("");
+  const [error, setError] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
     const t = text.trim();
     if (!t) return;
+    setError("");
     setInput("");
     setMessages((m) => [...m, { role: "user", text: t }]);
-    const reply = answerAIQuestion(t, startup, report);
+    const reply = await api.ai
+      .ask(startup.id, t)
+      .then((res) => res.answer)
+      .catch((err: Error) => {
+        setError(err.message || "AI request failed.");
+        return `Fallback: score ${report?.score ?? "N/A"}, risk ${report?.riskScore ?? "N/A"}.`;
+      });
     setMessages((m) => [...m, { role: "ai", text: reply }]);
   };
 
@@ -44,6 +53,7 @@ export default function AIChatbot({ startup, report, className = "" }: AIChatbot
         <p className="mt-1 text-xs text-[#b8c2bb]">Ask anything about this startup with retrieved evidence</p>
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-3 max-h-80 min-h-64">
+        {error && <div className="rounded border border-amber-400 bg-amber-100 px-3 py-2 text-xs text-amber-800">{error}</div>}
         {messages.length === 0 ? (
           <div>
             <p className="mb-3 text-sm text-slate-400">

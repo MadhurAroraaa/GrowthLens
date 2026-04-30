@@ -6,7 +6,7 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useAuth } from "@/context/AuthContext";
-import { store } from "@/lib/store";
+import { api } from "@/lib/apiClient";
 import { formatINR } from "@/lib/utils";
 import { analyzeStartup } from "@/lib/ai";
 import { PortfolioChart } from "@/components/Charts";
@@ -25,15 +25,21 @@ export default function InvestorDashboard() {
       router.push("/login");
       return;
     }
-    setStartups(store.startups.getApproved());
-    setInvestments(store.investments.byInvestor(user.id));
+    void (async () => {
+      const [startupsRes, investmentsRes] = await Promise.all([
+        api.startups.list("approved"),
+        api.investments.listMine(),
+      ]);
+      setStartups(startupsRes.startups);
+      setInvestments(investmentsRes.investments);
+    })();
   }, [user, router]);
 
   if (!user) return null;
 
   const totalInvested = investments.reduce((s, i) => s + i.amount, 0);
   const portfolioData = investments.map((inv) => {
-    const s = store.startups.get(inv.startupId);
+    const s = startups.find((st) => st.id === inv.startupId);
     return { name: s?.name ?? "Unknown", value: inv.amount };
   });
 
@@ -133,7 +139,7 @@ export default function InvestorDashboard() {
           ) : (
             <div className="space-y-3">
               {investments.map((inv) => {
-                const s = store.startups.get(inv.startupId);
+                const s = startups.find((st) => st.id === inv.startupId);
                 return (
                   <div
                     key={inv.id}
