@@ -142,11 +142,33 @@ export async function retrieveEvidence(startup: Startup, question: string, limit
     .slice(0, limit);
 }
 
+function normalizeToPointWise(answer: string) {
+  const text = answer.trim();
+  if (!text) return "## Recommendation\n- No answer generated.";
+
+  if (/^\s*[-*]\s+/m.test(text)) return text;
+
+  const sentences = text
+    .replace(/\n+/g, " ")
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (!sentences.length) return "## Recommendation\n- No answer generated.";
+  return ["## Recommendation", ...sentences.map((s) => `- ${s}`)].join("\n");
+}
+
 export async function answerWithRag(question: string, startup: Startup, report: AIReport) {
   const evidence = await retrieveEvidence(startup, question, 3);
   const client = getClient();
   if (!client) {
-    return `AI key is missing. Fallback summary: score ${report.score}/100, risk ${report.riskScore}/100. Evidence: ${evidence.map((e) => e.title).join(", ")}.`;
+    return [
+      "## Quick View",
+      `- AI key is missing, so this is a fallback summary.`,
+      `- Score: ${report.score}/100`,
+      `- Risk score: ${report.riskScore}/100`,
+      `- Evidence used: ${evidence.map((e) => e.title).join(", ")}`,
+    ].join("\n");
   }
 
   const provider = getProvider();
@@ -157,7 +179,30 @@ export async function answerWithRag(question: string, startup: Startup, report: 
       {
         role: "system",
         content:
-          "You are a startup investment analyst. Use only provided evidence and report values. Be concise and explainable.",
+          [
+            "You are a startup investment analyst for an India-focused platform.",
+            "Use only the provided evidence and report values. Do not invent data.",
+            "IMPORTANT CURRENCY RULES:",
+            "- All monetary values are in Indian Rupees (INR).",
+            "- Never convert to USD or any other currency.",
+            "- Always display currency with the rupee symbol, e.g. ₹50,00,000.",
+            "IMPORTANT FORMAT RULES:",
+            "- Keep output easy to scan with short sections and bullet points.",
+            "- Do not write one long paragraph.",
+            "- Every insight must be written as bullet points only.",
+            "- Use this exact structure:",
+            "## Recommendation",
+            "- <2 to 4 bullets>",
+            "## Key Metrics (INR)",
+            "- <valuation, revenue, turnover, burn, investment required>",
+            "## 3-Year Projection (INR)",
+            "- Year 1: <short bullet>",
+            "- Year 2: <short bullet>",
+            "- Year 3: <short bullet>",
+            "## Risks & Next Steps",
+            "- <2 to 4 bullets>",
+            "Keep each bullet concise and practical.",
+          ].join("\n"),
       },
       {
         role: "user",
@@ -167,7 +212,8 @@ export async function answerWithRag(question: string, startup: Startup, report: 
       },
     ],
   });
-  return response.choices[0]?.message?.content ?? "No answer generated.";
+  const raw = response.choices[0]?.message?.content ?? "No answer generated.";
+  return normalizeToPointWise(raw);
 }
 
 export function analyze(startup: Startup) {

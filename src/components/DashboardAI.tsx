@@ -135,7 +135,9 @@ export default function DashboardAI({ role }: DashboardAIProps) {
             <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
                 className={`max-w-[90%] rounded-lg px-3 py-2 text-sm ${
-                  m.role === "user" ? "bg-[#0f766e] text-[#fffdf7]" : "border border-[#d8cfc0] bg-[#f8f4ec] text-[#16211d]"
+                  m.role === "user"
+                    ? "bg-[#0f766e] text-[#fffdf7]"
+                    : "whitespace-pre-line border border-[#d8cfc0] bg-[#f8f4ec] text-[#16211d]"
                 }`}
               >
                 {m.text}
